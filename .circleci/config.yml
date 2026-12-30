@@ -22,22 +22,7 @@ jobs:
       PATH: "/opt/homebrew/opt/python@3.12/bin:/opt/homebrew/opt/llvm/bin:/opt/homebrew/opt/lld/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
     steps:
       - checkout:
-          path: ~/marble-ws/work/UniXNU-marble
-
-      - run:
-          name: Verify pinned os27 source
-          command: |
-            set -euo pipefail
-            source ~/marble-ws/.toolchain.env
-            cd ~/marble-ws/work/UniXNU-marble
-            echo "HEAD=$(git rev-parse HEAD)"
-            "$PY" -c 'import json,sys; d=json.load(open("profiles/system.json")); assert d["version"]=="27.3.1", d; assert d["sha256"]["141-82131-106.dmg.aea.trustcache"]=="68aba12c14fd268063937cf5509535588ccde9735bed93f46582270893fa78a8"'
-            "$PY" -c 'import json,sys; d=json.load(open("profiles/storage.json")); assert d["data_volume_uuid"].upper()=="931BD214-5A94-47D4-828F-9B782A272D55" and d["data_logical_bytes"]==257698037760, d'
-            "$PY" -c 'import tomllib; d=tomllib.load(open("profiles/os/kernel/profile.toml","rb")); assert d["ipsw"]["build"]=="24B119" and d["os"]["ios_version"]=="27.2", d["ipsw"]'
-            grep -q '141-82131-106.dmg' profiles/system.json
-            grep -q '141-81313-113.dmg' profiles/system.json
-            grep -q 'sheng-gpu-addon=1' board.toml
-            grep -q '13e5973748a8447cbb90520c9a2dd5e65e272435' board.toml
+          path: work/UniXNU-marble
 
       - run:
           name: Install Homebrew toolchain
@@ -68,13 +53,17 @@ jobs:
                 lld) [ -n "$prefix" ] && printf '%s/bin/ld64.lld' "$prefix" ;;
                 dtc) [ -n "$prefix" ] && printf '%s/bin/dtc' "$prefix" ;;
                 mtools) [ -n "$prefix" ] && printf '%s/bin/mcopy' "$prefix" ;;
+                cmake) [ -n "$prefix" ] && printf '%s/bin/cmake' "$prefix" ;;
+                ninja) [ -n "$prefix" ] && printf '%s/bin/ninja' "$prefix" ;;
+                unifdef) [ -n "$prefix" ] && printf '%s/bin/unifdef' "$prefix" ;;
+                zstd) [ -n "$prefix" ] && printf '%s/bin/zstd' "$prefix" ;;
               esac
             }
             ensure_formula() {
               local formula="$1" prefix exe
               prefix="$(brew --prefix "$formula" 2>/dev/null || true)"
               exe="$(formula_binary "$formula" "$prefix")"
-              if [ -n "$prefix" ] && { [ -z "$exe" ] || [ -x "$exe" ]; }; then
+              if brew list --formula "$formula" >/dev/null 2>&1 && { [ -z "$exe" ] || [ -x "$exe" ]; }; then
                 echo "ok: $formula -> ${exe:-$prefix}"
                 return 0
               fi
@@ -89,7 +78,7 @@ jobs:
               echo "ready: $formula -> ${exe:-$prefix}"
             }
             repair_brew_links
-            for formula in llvm lld libusb bison mtools dtc openssl@3 pkg-config rustup-init; do
+            for formula in llvm lld libusb bison mtools dtc openssl@3 pkg-config rustup-init cmake ninja unifdef zstd; do
               ensure_formula "$formula"
             done
             ensure_formula python@3.12
@@ -102,12 +91,39 @@ jobs:
             [ "$LLD_PREFIX" = "/opt/homebrew/opt/lld" ] || ln -sfn "$LLD_PREFIX" /opt/homebrew/opt/lld
             test -x /opt/homebrew/opt/llvm/bin/llvm-objcopy
             test -x /opt/homebrew/opt/lld/bin/ld64.lld
+            PY_BIN="$(dirname "$PY")"
+            EXTRA_BINS=""
+            for formula in dtc mtools cmake ninja unifdef zstd; do
+              prefix="$(brew --prefix "$formula" 2>/dev/null || true)"
+              if [ -n "$prefix" ] && [ -d "$prefix/bin" ]; then
+                EXTRA_BINS="$EXTRA_BINS:$prefix/bin"
+              fi
+            done
+            TOOLCHAIN_PATH="$PY_BIN:$LLVM_PREFIX/bin:$LLD_PREFIX/bin${EXTRA_BINS}:$(brew --prefix)/bin:$HOME/.cargo/bin"
             printf 'export PY=%q\n' "$PY" > .toolchain.env
-            printf 'export PATH="%s:$PATH"\n' "$(dirname "$PY")" >> .toolchain.env
+            printf 'export TOOLCHAIN_PATH=%q\n' "$TOOLCHAIN_PATH" >> .toolchain.env
+            printf 'export PATH="%s:$PATH"\n' "$TOOLCHAIN_PATH" >> .toolchain.env
             pkg-config --modversion libusb-1.0
             sw_vers
             xcodebuild -version
             xcrun --sdk iphoneos --show-sdk-path
+            cat .toolchain.env
+
+      - run:
+          name: Verify pinned os27 source
+          command: |
+            set -euo pipefail
+            source ~/marble-ws/.toolchain.env
+            export PATH="$TOOLCHAIN_PATH:$PATH"
+            cd ~/marble-ws/work/UniXNU-marble
+            echo "HEAD=$(git rev-parse HEAD)"
+            "$PY" -c 'import json,sys; d=json.load(open("profiles/system.json")); assert d["version"]=="27.3.1", d; assert d["sha256"]["141-82131-106.dmg.aea.trustcache"]=="68aba12c14fd268063937cf5509535588ccde9735bed93f46582270893fa78a8"'
+            "$PY" -c 'import json,sys; d=json.load(open("profiles/storage.json")); assert d["data_volume_uuid"].upper()=="931BD214-5A94-47D4-828F-9B782A272D55" and d["data_logical_bytes"]==257698037760, d'
+            "$PY" -c 'import tomllib; d=tomllib.load(open("profiles/os/kernel/profile.toml","rb")); assert d["ipsw"]["build"]=="24B119" and d["os"]["ios_version"]=="27.2", d["ipsw"]'
+            grep -q '141-82131-106.dmg' profiles/system.json
+            grep -q '141-81313-113.dmg' profiles/system.json
+            grep -q 'sheng-gpu-addon=1' board.toml
+            grep -q '13e5973748a8447cbb90520c9a2dd5e65e272435' board.toml
 
       - run:
           name: Install Rust 1.98.0 with rust-src
@@ -126,7 +142,7 @@ jobs:
             mkdir -p ~/marble-ws/work/upstream
             git clone --branch os27 https://github.com/FoXLinne/NativeMetal.git ~/marble-ws/work/upstream/NativeMetal
             git -C ~/marble-ws/work/upstream/NativeMetal checkout fdc726f
-            git clone --branch main --no-tags https://github.com/UniXNU/UniXNU-fuxi.git ~/marble-ws/work/upstream/UniXNU-fuxi
+            git clone --no-tags https://github.com/UniXNU/UniXNU-fuxi.git ~/marble-ws/work/upstream/UniXNU-fuxi
             git -C ~/marble-ws/work/upstream/UniXNU-fuxi checkout e328da952718671d83c14af42846dc8077fb3f76
             git clone --no-tags https://github.com/UniXNU/QcomBaseband.git ~/marble-ws/work/upstream/QcomBaseband-marble
             git -C ~/marble-ws/work/upstream/QcomBaseband-marble checkout dd0199cf3300764ed52b23f4a47761f91fab21a2
@@ -137,9 +153,12 @@ jobs:
           name: Prepare Python USB venv
           command: |
             set -euo pipefail
+            source ~/marble-ws/.toolchain.env
+            export PATH="$TOOLCHAIN_PATH:$PATH"
+            mkdir -p ~/marble-ws/tools/marble-build
             "$PY" -m venv ~/marble-ws/tools/marble-build/venv
             ~/marble-ws/tools/marble-build/venv/bin/pip install --upgrade pip
-            ~/marble-ws/tools/marble-build/venv/bin/pip install pyusb requests remotezip
+            ~/marble-ws/tools/marble-build/venv/bin/pip install pyusb requests remotezip tomli
 
       - run:
           name: Restore private build inputs
@@ -175,6 +194,7 @@ jobs:
           command: |
             set -euo pipefail
             source ~/marble-ws/.toolchain.env
+            export PATH="$TOOLCHAIN_PATH:$PATH"
             cd ~/marble-ws/work/UniXNU-marble
             "$PY" -c '
             import hashlib, json, os
@@ -202,6 +222,7 @@ jobs:
           command: |
             set -euo pipefail
             source ~/marble-ws/.toolchain.env
+            export PATH="$TOOLCHAIN_PATH:$PATH"
             cd ~/marble-ws/work/UniXNU-marble
             ./marble build
             cd ~/marble-ws
@@ -222,22 +243,22 @@ jobs:
             '
 
       - store_artifacts:
-          path: ~/marble-ws/outputs/UniXNU_marble/development/marble.img
+          path: outputs/UniXNU_marble/development/marble.img
           destination: marble.img
       - store_artifacts:
-          path: ~/marble-ws/outputs/UniXNU_marble/development/kernel.macho
+          path: outputs/UniXNU_marble/development/kernel.macho
           destination: kernel.macho
       - store_artifacts:
-          path: ~/marble-ws/outputs/UniXNU_marble/development/image.json
+          path: outputs/UniXNU_marble/development/image.json
           destination: image.json
       - store_artifacts:
-          path: ~/marble-ws/outputs/UniXNU_marble/build/runtime/runtime.gpuaddon
+          path: outputs/UniXNU_marble/build/runtime/runtime.gpuaddon
           destination: runtime.gpuaddon
       - store_artifacts:
-          path: ~/marble-ws/outputs/UniXNU_marble/build/runtime/owner.trustcache
+          path: outputs/UniXNU_marble/build/runtime/owner.trustcache
           destination: owner.trustcache
       - store_artifacts:
-          path: ~/marble-ws/outputs/UniXNU_marble/build/runtime/report.json
+          path: outputs/UniXNU_marble/build/runtime/report.json
           destination: runtime-report.json
 
 workflows:
