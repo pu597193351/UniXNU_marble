@@ -148,17 +148,21 @@ jobs:
           command: |
             set -euo pipefail
             mkdir -p ~/marble-ws/work/upstream
-            git clone --branch os27 https://github.com/FoXLinne/NativeMetal.git ~/marble-ws/work/upstream/NativeMetal
-            git -C ~/marble-ws/work/upstream/NativeMetal checkout fdc726f
-            git clone --no-tags https://github.com/UniXNU/UniXNU-fuxi.git ~/marble-ws/work/upstream/UniXNU-fuxi
-            git -C ~/marble-ws/work/upstream/UniXNU-fuxi checkout e328da952718671d83c14af42846dc8077fb3f76
-            git clone --no-tags https://github.com/UniXNU/QcomBaseband.git ~/marble-ws/work/upstream/QcomBaseband-marble
-            git -C ~/marble-ws/work/upstream/QcomBaseband-marble checkout dd0199cf3300764ed52b23f4a47761f91fab21a2
-            git clone --depth 1 https://github.com/UniXNU/UniXNU.git ~/marble-ws/work/upstream/UniXNU
-            git clone --depth 1 https://github.com/UniXNU/UniXNU.git ~/marble-ws/work/upstream/UniXNU
-            git clone --depth 1 https://github.com/UniXNU/UniXNU.git ~/marble-ws/work/upstream/UniXNU
-            git clone --no-tags https://github.com/breezeczz/unixnu-xigua.git ~/marble-ws/work/upstream/unixnu-xigua
-            git -C ~/marble-ws/work/upstream/unixnu-xigua checkout cba129f3219ab6786309a7ac3ab7e198966a869e
+            clone_pinned() {
+              local opts="$1" url="$2" dest="$3" rev="$4"
+              if [ ! -d "$dest/.git" ]; then
+                rm -rf "$dest"
+                git clone $opts "$url" "$dest"
+              fi
+              if [ -n "$rev" ]; then
+                git -C "$dest" checkout "$rev"
+              fi
+            }
+            clone_pinned "--branch os27" https://github.com/FoXLinne/NativeMetal.git ~/marble-ws/work/upstream/NativeMetal fdc726f
+            clone_pinned "--no-tags" https://github.com/UniXNU/UniXNU-fuxi.git ~/marble-ws/work/upstream/UniXNU-fuxi e328da952718671d83c14af42846dc8077fb3f76
+            clone_pinned "--no-tags" https://github.com/UniXNU/QcomBaseband.git ~/marble-ws/work/upstream/QcomBaseband-marble dd0199cf3300764ed52b23f4a47761f91fab21a2
+            clone_pinned "--depth 1" https://github.com/UniXNU/UniXNU.git ~/marble-ws/work/upstream/UniXNU ""
+            clone_pinned "--no-tags" https://github.com/breezeczz/unixnu-xigua.git ~/marble-ws/work/upstream/unixnu-xigua cba129f3219ab6786309a7ac3ab7e198966a869e
 
       - run:
           name: Prepare Python USB venv
