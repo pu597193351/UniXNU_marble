@@ -176,25 +176,25 @@ jobs:
             set -euo pipefail
             source ~/marble-ws/.toolchain.env
             cd ~/marble-ws/work/UniXNU-marble
-            "$PY" - <<'PY'
+            "$PY" -c '
             import hashlib, json, os
             from pathlib import Path
-            p = Path('profiles/storage.json')
+            p = Path("profiles/storage.json")
             d = json.loads(p.read_text())
-            assert d['data_volume_uuid'].upper() == '931BD214-5A94-47D4-828F-9B782A272D55'
-            d['data_logical_bytes'] = 68719476736
-            raw = (json.dumps(d, indent=2) + '\n').encode()
-            assert hashlib.sha256(raw).hexdigest() == '2f439c20ac2a30cd6f3b979ff2f590fb3c0e1b04b55b8edfb7806be238b08f56'
+            assert d["data_volume_uuid"].upper() == "931BD214-5A94-47D4-828F-9B782A272D55"
+            d["data_logical_bytes"] = 68719476736
+            raw = (json.dumps(d, indent=2) + "\n").encode()
+            assert hashlib.sha256(raw).hexdigest() == "2f439c20ac2a30cd6f3b979ff2f590fb3c0e1b04b55b8edfb7806be238b08f56"
             p.write_bytes(raw)
-            board = Path(os.environ['HOME']) / 'marble-ws/outputs/UniXNU_marble/inputs/board.json'
+            board = Path(os.environ["HOME"]) / "marble-ws/outputs/UniXNU_marble/inputs/board.json"
             b = json.loads(board.read_text())
-            b['data_logical_bytes'] = d['data_logical_bytes']
-            b['data_uuid'] = d['data_volume_uuid']
-            b['storage_profile_sha256'] = hashlib.sha256(raw).hexdigest()
-            board.write_text(json.dumps(b, indent=2) + '\n')
-            print('BOARD_DATA_UUID', b['data_uuid'], 'BYTES', b['data_logical_bytes'])
-            print('STORAGE_PROFILE_SHA256', b['storage_profile_sha256'])
-            PY
+            b["data_logical_bytes"] = d["data_logical_bytes"]
+            b["data_uuid"] = d["data_volume_uuid"]
+            b["storage_profile_sha256"] = hashlib.sha256(raw).hexdigest()
+            board.write_text(json.dumps(b, indent=2) + "\n")
+            print("BOARD_DATA_UUID", b["data_uuid"], "BYTES", b["data_logical_bytes"])
+            print("STORAGE_PROFILE_SHA256", b["storage_profile_sha256"])
+            '
 
       - run:
           name: Build official marble.img
@@ -205,21 +205,21 @@ jobs:
             cd ~/marble-ws/work/UniXNU-marble
             ./marble build
             cd ~/marble-ws
-            "$PY" - <<'PY'
+            "$PY" -c '
             import json
             from pathlib import Path
-            dev = Path('outputs/UniXNU_marble/development')
-            report = json.loads((dev / 'image.json').read_text())
-            print('IMAGE', report['image_sha256'], report['image'])
-            print('KERNEL', report['kernel_sha256'], report['kernel'])
-            print('BOOT_ARGS_BYTES', len(report['boot_args']))
-            print('ADDON', report['addon_sha256'])
-            print('DATA_UUID', report['data_uuid'])
-            assert len(report['boot_args'].encode()) <= 1024
-            assert 'sheng-gpu-addon=1' in report['boot_args']
-            assert (dev / 'marble.img').is_file()
-            assert (dev / 'kernel.macho').is_file()
-            PY
+            dev = Path("outputs/UniXNU_marble/development")
+            report = json.loads((dev / "image.json").read_text())
+            print("IMAGE", report["image_sha256"], report["image"])
+            print("KERNEL", report["kernel_sha256"], report["kernel"])
+            print("BOOT_ARGS_BYTES", len(report["boot_args"]))
+            print("ADDON", report["addon_sha256"])
+            print("DATA_UUID", report["data_uuid"])
+            assert len(report["boot_args"].encode()) <= 1024
+            assert "sheng-gpu-addon=1" in report["boot_args"]
+            assert (dev / "marble.img").is_file()
+            assert (dev / "kernel.macho").is_file()
+            '
 
       - store_artifacts:
           path: ~/marble-ws/outputs/UniXNU_marble/development/marble.img
