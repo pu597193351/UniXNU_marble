@@ -205,7 +205,7 @@ jobs:
             printf '%s\n' 'ICcgICAgcmV0dXJuICAjIENJIHJlZmVyZW5jZS1vbmx5IGJ1aWxkOiBubyBrZXJuZWxjYWNoZSBp' >> /tmp/parity.b64
             printf '%s\n' 'bnB1dFxuJywgMSkKcC53cml0ZV90ZXh0KHQpCnByaW50KCdrZXJuZWwucHkgcGF0Y2hlZCAocHJl' >> /tmp/parity.b64
             printf '%s\n' 'ZmxpZ2h0L3ByZWxpbmsgZGlzYWJsZWQpJykKcHJpbnQoJ1BBUklUWSBPSycpCg==' >> /tmp/parity.b64
-            base64 -d /tmp/parity.b64 > /tmp/parity_patch.py
+            "$PY" -c 'import base64; open("/tmp/parity_patch.py","wb").write(base64.b64decode(open("/tmp/parity.b64").read()))'
             "$PY" /tmp/parity_patch.py
 
       - run:
