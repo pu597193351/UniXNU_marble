@@ -209,7 +209,7 @@ jobs:
             "$PY" /tmp/parity_patch.py
 
       - run:
-          name: Build XNU tree (defconfig, crypto=source, unixnu build kernel)
+          name: Defconfig, fetch sources and assemble the XNU tree (no compile)
           no_output_timeout: 180m
           command: |
             set -euo pipefail
@@ -231,11 +231,11 @@ jobs:
             grep -q 'CONFIG_XNU_CRYPTO_BOOTSTRAP="prelinked"' "$CFG" && \
               sed -i '' 's/CONFIG_XNU_CRYPTO_BOOTSTRAP="prelinked"/CONFIG_XNU_CRYPTO_BOOTSTRAP="source"/' "$CFG"
             grep -q 'CONFIG_XNU_CRYPTO_BOOTSTRAP="source"' "$CFG"
-            "$PY" unixnu build kernel -D "$HOME/marble-ws/work/UniXNU-marble" --os ipados-27.0.1-24A446
+            "$PY" unixnu fetch -D "$HOME/marble-ws/work/UniXNU-marble" --os ipados-27.0.1-24A446
+            "$PY" unixnu tree -D "$HOME/marble-ws/work/UniXNU-marble" --os ipados-27.0.1-24A446
             TREE="out/marble/ipados-27.0.1-24A446/marble/tree"
             test -d "$TREE/.cache/xnu-work"
-            ls -l "$TREE/.cache/fakeroot/usr/local/lib/kernel/" 2>/dev/null | head -5 || true
-            ls -l "$TREE/build/corecrypto-2023/" 2>/dev/null | head -8 || true
+            test -f "$TREE/scripts/build-corecrypto-14.py"
 
       - run:
           name: Ensure reference input archives (corecrypto x2 / pthread / ArmCpu / ArmDTPlatform)
@@ -264,6 +264,29 @@ jobs:
                   build/armcpu/libArmCpu.a \
                   build/armdt-platform/libArmDTPlatform.a
 
+      - run:
+          name: Build XNU (unixnu build kernel; link uses the archives built above)
+          no_output_timeout: 180m
+          command: |
+            set -euo pipefail
+            source ~/marble-ws/.toolchain.env
+            cd ~/marble-ws/work/upstream/UniXNU
+            export XNU_ARM64_16K_PAGES=1
+            export XNU_BOOTSTRAP=1
+            export XNU_BOOT_PROGRESS=0
+            export XNU_NATIVE_CS_HASH_CACHE=0
+            export ZERO_AR_DATE=1
+            export JOBS=8
+            export LC_ALL=C
+            export UNIXNU_IOS_VERSION=27.0
+            export UNIXNU_XNU_DARWIN=25.5.0
+            export UNIXNU_XNU_VERSION=12377.121.6
+            export PYTHON="$PY"
+            "$PY" unixnu build kernel -D "$HOME/marble-ws/work/UniXNU-marble" --os ipados-27.0.1-24A446
+            TREE="out/marble/ipados-27.0.1-24A446/marble/tree"
+            test -f "$TREE/build/corecrypto-2023/libcorecrypto_kernel_noasm-namespaced.a"
+            ls -l "$TREE/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/mach.development.bcm2837.unstripped.noctf" 2>/dev/null || true
+            ls -l "$TREE/build/xnu/ios-release-obj/RELEASE_ARM64_BCM2837/mach.release.bcm2837.unstripped.noctf" 2>/dev/null || true
       - run:
           name: Build RELEASE-LTO fileset reference
           no_output_timeout: 120m
