@@ -1675,6 +1675,7 @@ jobs:
             export JOBS=8
             export LC_ALL=C
             export XNU_ARM64_16K_PAGES=1
+            export UNIXNU_XNU_ARCH=arm64e
             export UNIXNU_IOS_VERSION=27.0
             export CCC_OVERRIDE_OPTIONS='# +-Wno-missing-designated-field-initializers +-Wno-unused-but-set-global'
             # The pthread archive script verifies the checkout revision; the os
