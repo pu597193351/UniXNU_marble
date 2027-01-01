@@ -304,3 +304,9 @@ jobs:
 
       - store_artifacts:
           path: refout
+
+workflows:
+  version: 2
+  ref-lto:
+    jobs:
+      - build-ref-lto
