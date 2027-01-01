@@ -1677,7 +1677,9 @@ jobs:
             export XNU_ARM64_16K_PAGES=1
             export UNIXNU_XNU_ARCH=arm64e
             export UNIXNU_IOS_VERSION=27.0
-            export CCC_OVERRIDE_OPTIONS='# +-Wno-missing-designated-field-initializers +-Wno-unused-but-set-global'
+            # Apple clang reads CCC_OVERRIDE_OPTIONS directly; -Wno-unused-but-set-global
+            # is a GCC/Linux-clang flag and becomes an error under ArmCpu's -Werror.
+            export CCC_OVERRIDE_OPTIONS='# +-Wno-missing-designated-field-initializers'
             # The pthread archive script verifies the checkout revision; the os
             # profile pins libpthread-539.100.4 at this commit (the explicit
             # kernel-address patch applies cleanly on it).
